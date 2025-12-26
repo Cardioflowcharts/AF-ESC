@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AF Clinical Decision Support Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .clinical-blue { color: #2563eb; }
+        .clinical-teal { color: #0891b2; }
+        .risk-low { background-color: #059669; }
+        .risk-moderate { background-color: #d97706; }
+        .risk-high { background-color: #dc2626; }
+        .decision-node { 
+            transition: all 0.2s ease; 
+            cursor: pointer;
+        }
+        .decision-node:hover { 
+            transform: scale(1.02); 
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); 
+        }
+        .decision-node.selected { 
+            background-color: #eff6ff; 
+            border-color: #2563eb; 
+        }
+        .calculator-input { 
+            transition: border-color 0.2s ease; 
+        }
+        .calculator-input:focus { 
+            border-color: #2563eb; 
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); 
+        }
+        .risk-score-display {
+            font-size: 2rem;
+            font-weight: 700;
+            text-align: center;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            color: white;
+        }
+        .progress-bar {
+            height: 4px;
+            background: linear-gradient(90deg, #2563eb 0%, #0891b2 100%);
+            transition: width 0.3s ease;
+        }
+        .tooltip {
+            position: relative;
+            cursor: help;
+        }
+        .tooltip:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1f2937;
+            color: white;
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+            white-space: nowrap;
+            z-index: 1000;
+        }
+        .emergency-alert {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .clinical-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+        }
+        .abc-pillar {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-left: 4px solid #2563eb;
+        }
+        .specialty-module {
+            background: linear-gradient(135deg, #fef7ff 0%, #f3e8ff 100%);
+            border-left: 4px solid #7c3aed;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200 fixed w-full top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <i class="fas fa-heartbeat text-2xl clinical-blue mr-3"></i>
+                    <h1 class="text-xl font-bold text-gray-900">AF Clinical Decision Support</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-sm text-gray-600">
+                        <span class="font-medium">ESC 2024 Guidelines</span> • 
+                        <span class="text-xs">AF-CARE Pathway</span>
+                    </div>
+                    <button class="emergency-alert bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700">
+                        <i class="fas fa-exclamation-triangle mr-2"></i>Unstable Patient
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="progress-bar w-0" id="progressBar"></div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="pt-20 pb-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Hero Section -->
+            <div class="relative bg-white rounded-xl shadow-lg overflow-hidden mb-8">
+                <img src="resources/hero-medical.jpg" alt="Clinical Decision Support" class="w-full h-48 object-cover">
+                <div class="absolute inset-0 bg-gradient-to-r from-blue-900/80 to-transparent flex items-center">
+                    <div class="px-8">
+                        <h2 class="text-3xl font-bold text-white mb-2">Evidence-Based AF Management</h2>
+                        <p class="text-blue-100 text-lg">Interactive clinical decision support following ESC 2024 AF-CARE guidelines</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Three-Panel Layout -->
+            <div class="grid grid-cols-12 gap-6">
+                <!-- Left Panel: Decision Tree Navigation -->
+                <div class="col-span-3">
+                    <div class="clinical-card sticky top-24">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                            <i class="fas fa-sitemap text-blue-600 mr-2"></i>
+                            Clinical Pathway
+                        </h3>
+                        
+                        <!-- Step Progress -->
+                        <div class="space-y-3 mb-6">
+                            <div class="flex items-center text-sm">
+                                <div class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs mr-3">1</div>
+                                <span class="text-blue-600 font-medium">Clinical Presentation</span>
+                            </div>
+                            <div class="flex items-center text-sm">
+                                <div class="w-6 h-6 rounded-full bg-gray-300 text-gray-600 flex items-center justify-center text-xs mr-3">2</div>
+                                <span class="text-gray-600">Diagnosis Confirmation</span>
+                            </div>
+                            <div class="flex items-center text-sm">
+                                <div class="w-6 h-6 rounded-full bg-gray-300 text-gray-600 flex items-center justify-center text-xs mr-3">3</div>
+                                <span class="text-gray-600">AF Classification</span>
+                            </div>
+                            <div class="flex items-center text-sm">
+                                <div class="w-6 h-6 rounded-full bg-gray-300 text-gray-600 flex items-center justify-center text-xs mr-3">4</div>
+                                <span class="text-gray-600">Risk Stratification</span>
+                            </div>
+                            <div class="flex items-center text-sm">
+                                <div class="w-6 h-6 rounded-full bg-gray-300 text-gray-600 flex items-center justify-center text-xs mr-3">5</div>
+                                <span class="text-gray-600">ABC Management</span>
+                            </div>
+                        </div>
+
+                        <!-- Quick Navigation -->
+                        <div class="border-t pt-4">
+                            <h4 class="text-sm font-medium text-gray-700 mb-3">Quick Access</h4>
+                            <div class="space-y-2">
+                                <button class="w-full text-left text-sm text-gray-600 hover:text-blue-600 p-2 rounded hover:bg-blue-50">
+                                    <i class="fas fa-calculator mr-2"></i>Risk Calculators
+                                </button>
+                                <button class="w-full text-left text-sm text-gray-600 hover:text-blue-600 p-2 rounded hover:bg-blue-50">
+                                    <i class="fas fa-heart mr-2"></i>Special Scenarios
+                                </button>
+                                <button class="w-full text-left text-sm text-gray-600 hover:text-blue-600 p-2 rounded hover:bg-blue-50">
+                                    <i class="fas fa-file-alt mr-2"></i>Guidelines
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center Panel: Main Workflow -->
+                <div class="col-span-6">
+                    <!-- Clinical Presentation Module -->
+                    <div id="clinicalPresentation" class="clinical-card">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4 flex items-center">
+                            <i class="fas fa-user-md text-blue-600 mr-3"></i>
+                            Clinical Presentation
+                        </h3>
+                        
+                        <div class="mb-6">
+                            <label class="block text-sm font-medium text-gray-700 mb-3">Primary Symptoms</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="decision-node border-2 border-gray-200 rounded-lg p-4 text-center" data-symptom="palpitations">
+                                    <i class="fas fa-heart text-2xl text-red-500 mb-2"></i>
+                                    <div class="font-medium">Palpitations</div>
+                                    <div class="text-sm text-gray-500">Irregular heartbeat</div>
+                                </div>
+                                <div class="decision-node border-2 border-gray-200 rounded-lg p-4 text-center" data-symptom="dyspnea">
+                                    <i class="fas fa-lungs text-2xl text-blue-500 mb-2"></i>
+                                    <div class="font-medium">Dyspnea</div>
+                                    <div class="text-sm text-gray-500">Shortness of breath</div>
+                                </div>
+                                <div class="decision-node border-2 border-gray-200 rounded-lg p-4 text-center" data-symptom="chest-pain">
+                                    <i class="fas fa-exclamation-triangle text-2xl text-orange-500 mb-2"></i>
+                                    <div class="font-medium">Chest Pain</div>
+                                    <div class="text-sm text-gray-500">Anginal symptoms</div>
+                                </div>
+                                <div class="decision-node border-2 border-gray-200 rounded-lg p-4 text-center" data-symptom="syncope">
+                                    <i class="fas fa-user-times text-2xl text-purple-500 mb-2"></i>
+                                    <div class="font-medium">Syncope</div>
+                                    <div class="text-sm text-gray-500">Loss of consciousness</div>
+                                </div>
+                                <div class="decision-node border-2 border-gray-200 rounded-lg p-4 text-center" data-symptom="fatigue">
+                                    <i class="fas fa-battery-quarter text-2xl text-yellow-500 mb-2"></i>
+                                    <div class="font-medium">Fatigue</div>
+                                    <div class="text-sm text-gray-500">Reduced exercise tolerance</div>
+                                </div>
+                                <div class="decision-node border-2 border-gray-200 rounded-lg p-4 text-center" data-symptom="stroke">
+                                    <i class="fas fa-brain text-2xl text-red-600 mb-2"></i>
+                                    <div class="font-medium">Stroke/TIA</div>
+                                    <div class="text-sm text-gray-500">Neurological symptoms</div>
+                                </div>
+                                <div class="decision-node border-2 border-gray-200 rounded-lg p-4 text-center" data-symptom="incidental">
+                                    <i class="fas fa-search text-2xl text-green-500 mb-2"></i>
+                                    <div class="font-medium">Incidental AF</div>
+                                    <div class="text-sm text-gray-500">Asymptomatic finding</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-6">
+                            <label class="block text-sm font-medium text-gray-700 mb-3">Hemodynamic Status</label>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="decision-node border-2 border-green-200 rounded-lg p-4 text-center" data-status="stable">
+                                    <i class="fas fa-check-circle text-2xl text-green-500 mb-2"></i>
+                                    <div class="font-medium text-green-700">Stable</div>
+                                    <div class="text-sm text-green-600">BP >90/60, no acute distress</div>
+                                </div>
+                                <div class="decision-node border-2 border-red-200 rounded-lg p-4 text-center" data-status="unstable">
+                                    <i class="fas fa-exclamation-triangle text-2xl text-red-500 mb-2"></i>
+                                    <div class="font-medium text-red-700">Unstable</div>
+                                    <div class="text-sm text-red-600">Hypotension, pulmonary edema, ischemia</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="confirmPresentation" class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            Confirm Clinical Presentation
+                        </button>
+                    </div>
+
+                    <!-- Diagnosis Confirmation Module -->
+                    <div id="diagnosisConfirmation" class="clinical-card hidden">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4 flex items-center">
+                            <i class="fas fa-stethoscope text-blue-600 mr-3"></i>
+                            Diagnosis Confirmation
+                        </h3>
+
+                        <div class="mb-6">
+                            <label class="block text-sm font-medium text-gray-700 mb-3">ECG Criteria for AF</label>
+                            <div class="space-y-3">
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" id="irregularRR">
+                                    <span class="ml-3 text-sm text-gray-700">Irregularly irregular RR intervals</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" id="absentPwaves">
+                                    <span class="ml-3 text-sm text-gray-700">Absence of distinct P waves</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" id="duration30s">
+                                    <span class="ml-3 text-sm text-gray-700">Duration ≥30 seconds</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-6">
+                            <label class="block text-sm font-medium text-gray-700 mb-3">Diagnostic Source</label>
+                            <select class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                <option value="">Select diagnostic method</option>
+                                <option value="12lead">12-lead ECG</option>
+                                <option value="telemetry">Telemetry monitoring</option>
+                                <option value="holter">Holter monitor</option>
+                                <option value="wearable">Wearable device</option>
+                                <option value="implantable">Implantable device</option>
+                            </select>
+                        </div>
+
+                        <button id="confirmDiagnosis" class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            Confirm AF Diagnosis
+                        </button>
+                    </div>
+
+                    <!-- Risk Stratification Module -->
+                    <div id="riskStratification" class="clinical-card hidden">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4 flex items-center">
+                            <i class="fas fa-calculator text-blue-600 mr-3"></i>
+                            Risk Stratification
+                        </h3>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <!-- CHA2DS2-VA Calculator -->
+                            <div class="border border-gray-200 rounded-lg p-4">
+                                <h4 class="text-lg font-medium text-gray-900 mb-3">CHA₂DS₂-VA Score</h4>
+                                <div class="space-y-3">
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Congestive heart failure</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-cha2ds2va="1" data-label="CHF">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Hypertension</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-cha2ds2va="1" data-label="HYP">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Age ≥75 years</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-cha2ds2va="2" data-label="AGE75">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Diabetes mellitus</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-cha2ds2va="1" data-label="DM">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Stroke/TIA history</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-cha2ds2va="2" data-label="STROKE">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Vascular disease</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-cha2ds2va="1" data-label="VD">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Age 65-74 years</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-cha2ds2va="1" data-label="AGE65">
+                                    </label>
+                                </div>
+                                <div class="mt-4 p-3 bg-gray-50 rounded-lg">
+                                    <div class="text-center">
+                                        <div class="text-2xl font-bold text-blue-600" id="cha2ds2vaScore">0</div>
+                                        <div class="text-sm text-gray-600">Total Score</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- HAS-BLED Calculator -->
+                            <div class="border border-gray-200 rounded-lg p-4">
+                                <h4 class="text-lg font-medium text-gray-900 mb-3">HAS-BLED Score</h4>
+                                <div class="space-y-3">
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Hypertension (uncontrolled)</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-hasbled="1" data-label="HYP">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Abnormal renal function</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-hasbled="1" data-label="RENAL">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Abnormal liver function</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-hasbled="1" data-label="LIVER">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Stroke history</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-hasbled="1" data-label="STROKE">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Bleeding predisposition</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-hasbled="1" data-label="BLEED">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Labile INRs</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-hasbled="1" data-label="INR">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Elderly (>65 years)</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-hasbled="1" data-label="ELDERLY">
+                                    </label>
+                                    <label class="flex items-center justify-between">
+                                        <span class="text-sm text-gray-700">Drugs/alcohol</span>
+                                        <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-hasbled="1" data-label="DRUGS">
+                                    </label>
+                                </div>
+                                <div class="mt-4 p-3 bg-gray-50 rounded-lg">
+                                    <div class="text-center">
+                                        <div class="text-2xl font-bold text-blue-600" id="hasbledScore">0</div>
+                                        <div class="text-sm text-gray-600">Total Score</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div id="cha2ds2vaInterpretation" class="p-4 bg-gray-50 rounded-lg">
+                                <h5 class="font-medium text-gray-900 mb-2">Stroke Risk Interpretation</h5>
+                                <div class="text-sm text-gray-600" id="cha2ds2vaRisk">Select risk factors to calculate</div>
+                            </div>
+                            <div id="hasbledInterpretation" class="p-4 bg-gray-50 rounded-lg">
+                                <h5 class="font-medium text-gray-900 mb-2">Bleeding Risk Interpretation</h5>
+                                <div class="text-sm text-gray-600" id="hasbledRisk">Select risk factors to calculate</div>
+                            </div>
+                        </div>
+
+                        <button id="confirmRisk" class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 mt-6">
+                            Confirm Risk Stratification
+                        </button>
+                    </div>
+
+                    <!-- ABC Management Module -->
+                    <div id="abcManagement" class="clinical-card hidden">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4 flex items-center">
+                            <i class="fas fa-route text-blue-600 mr-3"></i>
+                            AF-CARE Management Pathway
+                        </h3>
+
+                        <!-- A - Anticoagulation -->
+                        <div class="abc-pillar rounded-lg p-4 mb-4">
+                            <h4 class="text-lg font-semibold text-gray-900 mb-3 flex items-center">
+                                <span class="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center text-sm font-bold mr-3">A</span>
+                                Anticoagulation / Avoid Stroke
+                            </h4>
+                            <div class="ml-11 space-y-3">
+                                <div class="bg-white p-3 rounded border">
+                                    <div class="font-medium text-gray-900 mb-2">Anticoagulation Decision</div>
+                                    <div class="text-sm text-gray-600 mb-3">Based on CHA₂DS₂-VA score and clinical factors</div>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <button class="decision-node border-2 border-gray-200 rounded-lg p-3 text-center" data-treatment="doac">
+                                            <i class="fas fa-pills text-blue-500 mb-2"></i>
+                                            <div class="font-medium">DOAC</div>
+                                            <div class="text-xs text-gray-500">First-line therapy</div>
+                                        </button>
+                                        <button class="decision-node border-2 border-gray-200 rounded-lg p-3 text-center" data-treatment="vka">
+                                            <i class="fas fa-syringe text-green-500 mb-2"></i>
+                                            <div class="font-medium">VKA</div>
+                                            <div class="text-xs text-gray-500">When DOAC contraindicated</div>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- B - Better Symptom Control -->
+                        <div class="abc-pillar rounded-lg p-4 mb-4">
+                            <h4 class="text-lg font-semibold text-gray-900 mb-3 flex items-center">
+                                <span class="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center text-sm font-bold mr-3">B</span>
+                                Better Symptom Control
+                            </h4>
+                            <div class="ml-11 space-y-3">
+                                <div class="bg-white p-3 rounded border">
+                                    <div class="font-medium text-gray-900 mb-2">Rate vs Rhythm Control</div>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <button class="decision-node border-2 border-gray-200 rounded-lg p-3 text-center" data-strategy="rate">
+                                            <i class="fas fa-tachometer-alt text-blue-500 mb-2"></i>
+                                            <div class="font-medium">Rate Control</div>
+                                            <div class="text-xs text-gray-500">First-line approach</div>
+                                        </button>
+                                        <button class="decision-node border-2 border-gray-200 rounded-lg p-3 text-center" data-strategy="rhythm">
+                                            <i class="fas fa-bolt text-yellow-500 mb-2"></i>
+                                            <div class="font-medium">Rhythm Control</div>
+                                            <div class="text-xs text-gray-500">Symptom-driven</div>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- C - Comorbidity Management -->
+                        <div class="abc-pillar rounded-lg p-4 mb-4">
+                            <h4 class="text-lg font-semibold text-gray-900 mb-3 flex items-center">
+                                <span class="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center text-sm font-bold mr-3">C</span>
+                                Cardiovascular Risk Optimization
+                            </h4>
+                            <div class="ml-11 space-y-3">
+                                <div class="bg-white p-3 rounded border">
+                                    <div class="font-medium text-gray-900 mb-2">Comorbidity Assessment</div>
+                                    <div class="grid grid-cols-2 gap-2 text-sm">
+                                        <label class="flex items-center">
+                                            <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2">Hypertension</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2">Heart Failure</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2">Diabetes</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2">Sleep Apnea</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="generateManagement" class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700">
+                            Generate Management Plan
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right Panel: Clinical Information -->
+                <div class="col-span-3">
+                    <div class="clinical-card sticky top-24">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                            <i class="fas fa-info-circle text-blue-600 mr-2"></i>
+                            Clinical Guidance
+                        </h3>
+
+                        <!-- Current Context -->
+                        <div class="mb-6">
+                            <h4 class="font-medium text-gray-900 mb-2">Current Context</h4>
+                            <div class="text-sm text-gray-600 space-y-1" id="currentContext">
+                                <div>• Select clinical presentation</div>
+                                <div>• Assess hemodynamic status</div>
+                                <div>• Confirm AF diagnosis</div>
+                            </div>
+                        </div>
+
+                        <!-- Evidence Tooltips -->
+                        <div class="mb-6">
+                            <h4 class="font-medium text-gray-900 mb-2">Evidence Base</h4>
+                            <div class="space-y-2 text-sm">
+                                <div class="tooltip p-2 bg-blue-50 rounded cursor-help" data-tooltip="ESC 2024 Guidelines: Simplified CHA₂DS₂-VA score replaces CHA₂DS₂-VASc">
+                                    <i class="fas fa-book text-blue-600 mr-2"></i>
+                                    <span class="text-blue-800">CHA₂DS₂-VA Score</span>
+                                </div>
+                                <div class="tooltip p-2 bg-green-50 rounded cursor-help" data-tooltip="Validated bleeding risk assessment for anticoagulated AF patients">
+                                    <i class="fas fa-shield-alt text-green-600 mr-2"></i>
+                                    <span class="text-green-800">HAS-BLED Score</span>
+                                </div>
+                                <div class="tooltip p-2 bg-purple-50 rounded cursor-help" data-tooltip="AF-CARE: Comorbidity, Avoid stroke, Risk factor modification, Evaluation">
+                                    <i class="fas fa-route text-purple-600 mr-2"></i>
+                                    <span class="text-purple-800">AF-CARE Pathway</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick References -->
+                        <div class="mb-6">
+                            <h4 class="font-medium text-gray-900 mb-2">Quick Reference</h4>
+                            <div class="space-y-2 text-sm">
+                                <button class="w-full text-left p-2 hover:bg-gray-50 rounded">
+                                    <i class="fas fa-heartbeat text-red-500 mr-2"></i>
+                                    AF Classification
+                                </button>
+                                <button class="w-full text-left p-2 hover:bg-gray-50 rounded">
+                                    <i class="fas fa-pills text-blue-500 mr-2"></i>
+                                    DOAC Dosing
+                                </button>
+                                <button class="w-full text-left p-2 hover:bg-gray-50 rounded">
+                                    <i class="fas fa-bolt text-yellow-500 mr-2"></i>
+                                    Cardioversion Protocol
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Emergency Protocols -->
+                        <div class="border-t pt-4">
+                            <h4 class="font-medium text-red-700 mb-2 flex items-center">
+                                <i class="fas fa-exclamation-triangle mr-2"></i>
+                                Emergency Protocols
+                            </h4>
+                            <div class="space-y-2 text-sm">
+                                <button class="w-full text-left p-2 bg-red-50 hover:bg-red-100 rounded text-red-700">
+                                    Unstable AF Algorithm
+                                </button>
+                                <button class="w-full text-left p-2 bg-red-50 hover:bg-red-100 rounded text-red-700">
+                                    Emergency Cardioversion
+                                </button>
+                                <button class="w-full text-left p-2 bg-red-50 hover:bg-red-100 rounded text-red-700">
+                                    WPW with AF
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex justify-between items-center text-sm text-gray-600">
+                <div>
+                    <span class="font-medium">Evidence Base:</span> 
+                    <a href="#" class="text-blue-600 hover:text-blue-800">ESC 2024 AF Guidelines</a> • 
+                    <a href="#" class="text-blue-600 hover:text-blue-800">AHA/ACC/HRS Guidelines</a>
+                </div>
+                <div>
+                    Version 1.0 • Last Updated: December 2024 • 
+                    <span class="text-red-600">For Clinical Decision Support Only</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="main.js"></script>
+</body>
+</html>
